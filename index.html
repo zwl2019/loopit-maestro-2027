@@ -449,6 +449,18 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
     scene.add(harborBurstLight);
 
     // 1. Rippling Specular Harbor Bay Water
+    // Twinkling 140-Star Midnight Skyfield
+    const starPos = new Float32Array(140 * 3);
+    for (let i = 0; i < 140; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 34;
+      starPos[i * 3 + 1] = 2.0 + Math.random() * 16;
+      starPos[i * 3 + 2] = -14 - Math.random() * 10;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const skyStars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#fff3c4', size: 0.24, transparent: true, opacity: 0.85 }));
+    scene.add(skyStars);
+
     const waterTex = makeWaterRippleTexture();
     const waterMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 65),
@@ -677,6 +689,8 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
           color: '#ffffff', emissive: col, emissiveIntensity: 1.5, roughness: 0.15
         });
         const torus = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.075, 12, 28), ringMat);
+        const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.032, 8, 28), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55 }));
+        g.add(outerHalo);
         const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), ringMat);
         g.add(torus, gem);
       }
@@ -1159,6 +1173,9 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
         }
       }
 
+      skyStars.material.opacity = 0.62 + Math.sin(now * 0.0025) * 0.25;
+      waterMesh.material.emissive = new THREE.Color('#0c2859');
+      waterMesh.material.emissiveIntensity = 0.15 + (harborProgress / TOTAL_MILESTONES) * 0.75;
       waterTex.offset.x += dt * 0.035;
       waterTex.offset.y += dt * 0.02;
       if (harborBurstLight.intensity > 0) {
@@ -1242,7 +1259,7 @@ document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preven
         if (ribbonPoints[i].life <= 0) ribbonPoints.splice(i, 1);
       }
       if (ribbonPoints.length >= 2) {
-        rCtx.lineCap = 'round';
+        rCtx.lineCap = 'round'; rCtx.shadowColor = '#ffd86b'; rCtx.shadowBlur = 14;
         rCtx.lineJoin = 'round';
         for (let i = 1; i < ribbonPoints.length; i++) {
           const p0 = ribbonPoints[i - 1], p1 = ribbonPoints[i];
