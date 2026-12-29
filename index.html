@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>MAESTRO 2027</title>
+  <style>
+    :root {
+      --ivory: #fff8ea;
+      --gold: #f7ca65;
+      --cyan: #6bf4ff;
+      --rose: #ff699e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; -webkit-touch-callout: none;
+      background: #030614;
+      font-family: "Optima", "Didot", "Georgia", serif;
+      touch-action: none; overscroll-behavior: none;
+    }
+    #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #ribbonCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; }
+
+    /* Bespoke Royal Philharmonic Symphony Program HUD */
+    #hud {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    }
+    .symphony-header {
+      pointer-events: auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 14px;
+      background: linear-gradient(180deg, rgba(8,14,34,0.85), rgba(4,8,20,0.75));
+      border-top: 1.5px solid rgba(247,202,101,0.78);
+      border-bottom: 1.5px solid rgba(247,202,101,0.45);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    .sym-left { display: flex; flex-direction: column; }
+    .sym-act {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px;
+      color: var(--cyan); text-transform: uppercase; white-space: nowrap;
+    }
+    .sym-score {
+      font-size: 22px; font-weight: 700; color: var(--ivory);
+      letter-spacing: 0.8px; font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 14px rgba(247,202,101,0.5);
+    }
+    .sym-center { text-align: center; flex: 1; }
+    .lock-ring-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border: 1px solid rgba(247,202,101,0.55);
+      color: var(--gold);
+      font-family: system-ui, sans-serif;
+      font-size: 11px; font-weight: 900; letter-spacing: 1.4px;
+      background: rgba(247,202,101,0.1);
+    }
+    .bridge-meter {
+      margin-top: 5px; height: 5px; width: 100%; max-width: 156px;
+      margin-left: auto; margin-right: auto;
+      background: rgba(255,255,255,0.14); overflow: hidden;
+    }
+    .bridge-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #5ef2ff, #ffd56b, #ff6da2);
+      transition: width 0.22s ease;
+    }
+    .sym-right { display: flex; align-items: center; gap: 8px; }
+    .harmony-tag {
+      font-family: system-ui, sans-serif; font-size: 13px; font-weight: 900;
+      color: var(--gold); letter-spacing: 0.8px;
+    }
+    .baton-mute {
+      width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+      background: rgba(247,202,101,0.12);
+      border: 1px solid rgba(247,202,101,0.7);
+      color: var(--ivory); font-size: 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .baton-mute:active { transform: scale(0.92); }
+
+    .staff-footer {
+      align-self: center;
+      padding: 6px 18px;
+      background: rgba(5, 10, 26, 0.8);
+      border-top: 1px solid rgba(247,202,101,0.45);
+      border-bottom: 1px solid rgba(247,202,101,0.45);
+      color: rgba(255,248,234,0.9);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.9px;
+      text-transform: uppercase; text-align: center;
+      opacity: 0; transition: opacity 0.28s ease;
+    }
+    .staff-footer.show { opacity: 1; }
+
+    #coach {
+      position: fixed; left: 50%; top: 48%;
+      transform: translate(-50%, -50%);
+      background: rgba(7, 13, 32, 0.92);
+      border: 1.5px solid var(--gold);
+      padding: 9px 14px; text-align: center;
+      color: var(--ivory);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.5px; line-height: 1.35;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.7), 0 0 22px rgba(247,202,101,0.3);
+      pointer-events: none; z-index: 14; width: max-content; max-width: 92vw;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    #coach.hide { opacity: 0; transform: translate(-50%, -38%); }
+
+    #crescendo {
+      position: fixed; left: 50%; top: 22%;
+      transform: translate(-50%, -50%) scale(0.88);
+      pointer-events: none; z-index: 15; opacity: 0;
+      color: var(--gold); font-size: 17px; font-weight: 700; letter-spacing: 1.2px;
+      text-shadow: 0 2px 18px rgba(0,0,0,0.9), 0 0 26px rgba(247,202,101,0.85);
+      text-transform: uppercase; text-align: center; width: max-content; max-width: 92vw;
+      transition: opacity 0.22s ease, transform 0.25s cubic-bezier(.2,1.4,.4,1);
+    }
+    #crescendo.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* 2027 Royal Philharmonic Finale Program Modal */
+    #modal {
+      position: fixed; inset: 0; z-index: 30;
+      background: radial-gradient(circle at center, rgba(10,18,46,0.84), rgba(3,5,14,0.95));
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    #modal.open { display: flex; }
+    .program-card {
+      width: 100%; max-width: 360px;
+      background: linear-gradient(180deg, #0d1634 0%, #060a1c 100%);
+      border: 2px solid var(--gold);
+      padding: 24px 20px 20px; text-align: center; color: var(--ivory);
+      box-shadow: 0 24px 64px rgba(0,0,0,0.88), 0 0 44px rgba(247,202,101,0.34);
+    }
+    .pc-kicker {
+      font-family: system-ui, sans-serif; font-size: 10px; font-weight: 800;
+      letter-spacing: 2.6px; color: var(--cyan); text-transform: uppercase;
+    }
+    .pc-title {
+      margin: 8px 0 6px; font-size: 26px; font-weight: 700; color: var(--gold);
+      letter-spacing: 1.2px; text-shadow: 0 0 18px rgba(247,202,101,0.6);
+    }
+    .pc-note {
+      margin: 8px 0 16px; padding: 11px 13px;
+      background: rgba(247,202,101,0.08);
+      border-top: 1px solid rgba(247,202,101,0.35);
+      border-bottom: 1px solid rgba(247,202,101,0.35);
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 12.5px; line-height: 1.48; color: #f6ebd4;
+    }
+    .pc-stats {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px;
+      font-family: system-ui, sans-serif;
+    }
+    .pc-stat {
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(247,202,101,0.25);
+      padding: 8px 4px;
+    }
+    .pc-stat b { display: block; font-size: 16px; color: var(--gold); }
+    .pc-stat span { font-size: 9.5px; color: rgba(255,248,234,0.68); text-transform: uppercase; letter-spacing: 0.8px; }
+    .pc-actions { display: flex; gap: 8px; }
+    #shareBtn {
+      flex: 0 0 34%; min-height: 50px; border: 1.5px solid var(--cyan);
+      background: rgba(107,244,255,0.12); color: var(--cyan);
+      font-family: system-ui, sans-serif; font-size: 12.5px; font-weight: 900; cursor: pointer;
+    }
+    #againBtn {
+      flex: 1; min-height: 50px; border: 1.5px solid #fff6d6;
+      background: linear-gradient(180deg, #ffeaa4, #dc9e30);
+      color: #161004;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 14.5px; font-weight: 900; letter-spacing: 1.8px; text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(247,202,101,0.45);
+    }
+    #againBtn:active { transform: scale(0.97); }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <canvas id="ribbonCanvas"></canvas>
+
+  <div id="hud">
+    <div class="symphony-header">
+      <div class="sym-left">
+        <span class="sym-act" id="actLabel">ACT I &bull; FAREWELL 2026</span>
+        <span class="sym-score" id="scoreVal">0</span>
+      </div>
+
+      <div class="sym-center">
+        <div class="lock-ring-badge" id="lockBadge">HARBOR 0 / 56</div>
+        <div class="bridge-meter"><div class="bridge-fill" id="bridgeFill"></div></div>
+      </div>
+
+      <div class="sym-right">
+        <span class="harmony-tag" id="multVal">x1</span>
+        <button class="baton-mute" id="muteBtn" aria-label="Toggle Sound">&#128266;</button>
+      </div>
+    </div>
+
+    <div class="staff-footer" id="footerPrompt">
+      SWIPE SKY RINGS FOR SALVOS &bull; CURVE AROUND RED 2026 STORMS!
+    </div>
+  </div>
+
+  <div id="coach">SWIPE ACROSS SKY RINGS &amp; 2026 FROST CLOUDS TO LIGHT THE HARBOR!</div>
+  <div id="crescendo">8x GOLDEN WILLOW SALVO!</div>
+
+  <div id="modal">
+    <div class="program-card">
+      <div class="pc-kicker" id="pcKicker">MIDNIGHT HARBOR SYMPHONY</div>
+      <div class="pc-title" id="pcTitle">2027 GRAND MAESTRO</div>
+      <div class="pc-note" id="pcNote">
+        Your baton dissolved the last 2026 frost and lit all 28 harbor bridge lamps &amp; cruise ships beneath a blazing 2027 constellation!
+      </div>
+      <div class="pc-stats">
+        <div class="pc-stat"><b id="stScore">0</b><span>Score</span></div>
+        <div class="pc-stat"><b id="stShells">0</b><span>Shells Fired</span></div>
+        <div class="pc-stat"><b id="stBest">0</b><span>Best Record</span></div>
+      </div>
+      <div class="pc-actions">
+        <button id="shareBtn">SHARE</button>
+        <button id="againBtn">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+
+const safeLSGet = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const safeLSSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+const safeVibrate = (p) => { if (interacted) try { navigator.vibrate?.(p); } catch {} };
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+
+    const canvas = document.getElementById('stage');
+    const ribbonCanvas = document.getElementById('ribbonCanvas');
+    const rCtx = ribbonCanvas.getContext('2d');
+    const actLabelEl = document.getElementById('actLabel');
+    const scoreEl = document.getElementById('scoreVal');
+    const lockBadgeEl = document.getElementById('lockBadge');
+    const bridgeFillEl = document.getElementById('bridgeFill');
+    const multEl = document.getElementById('multVal');
+    const footerEl = document.getElementById('footerPrompt');
+    const coachEl = document.getElementById('coach');
+    const crescendoEl = document.getElementById('crescendo');
+    const muteBtn = document.getElementById('muteBtn');
+    const modalEl = document.getElementById('modal');
+    const shareBtn = document.getElementById('shareBtn');
+    const againBtn = document.getElementById('againBtn');
+
+    let bestScore = Number(safeLSGet('m2027_best') || 0);
+
+    // --- Orchestral Harp Lock-On & Deep Pyrotechnic Boom WebAudio Synth ---
+    let audioCtx = null;
+    let muted = false;
+    function ensureAudio() {
+      if (muted || !interacted) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    const HARP_NOTES = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 659.25, 783.99, 1046.50];
+    function sfxLockNote(idx) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const freq = HARP_NOTES[idx % HARP_NOTES.length];
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.34);
+    }
+
+    function sfxRocketWhistle() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.exponentialRampToValueAtTime(980, t + 0.24);
+      g.gain.setValueAtTime(0.06, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    }
+
+    function sfxFireworkBurst(chordIdx = 0) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const sub = ctx.createOscillator();
+      const subG = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(128, t);
+      sub.frequency.exponentialRampToValueAtTime(35, t + 0.38);
+      subG.gain.setValueAtTime(0.22, t);
+      subG.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+      sub.connect(subG);
+      subG.connect(ctx.destination);
+      sub.start(t);
+      sub.stop(t + 0.4);
+
+      const bell = ctx.createOscillator();
+      const bellG = ctx.createGain();
+      bell.type = 'sine';
+      const note = HARP_NOTES[(chordIdx + 3) % HARP_NOTES.length] * 1.5;
+      bell.frequency.setValueAtTime(note, t);
+      bellG.gain.setValueAtTime(0.11, t);
+      bellG.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      bell.connect(bellG);
+      bellG.connect(ctx.destination);
+      bell.start(t);
+      bellG.gain && bell.stop(t + 0.55);
+    }
+
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      muted = !muted;
+      muteBtn.innerHTML = muted ? '&#128263;' : '&#128266;';
+      if (!muted) ensureAudio();
+    });
+
+    // --- Procedural Radial Star-Flare Sprite, Rippling Harbor Water & Lit Skyline Textures ---
+    function makeStarFlareTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 60);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.18, 'rgba(255,246,210,0.92)');
+      g.addColorStop(0.48, 'rgba(255,205,110,0.34)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.fillRect(62, 10, 4, 108);
+      ctx.fillRect(10, 62, 108, 4);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeWaterRippleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#07112a';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 6) {
+        ctx.strokeStyle = y % 12 === 0 ? 'rgba(110, 195, 255, 0.17)' : 'rgba(255, 220, 140, 0.09)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(170, y + 4, 340, y - 4, 512, y);
+        ctx.stroke();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(4, 4);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    function makeBuildingWindowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#070c1e';
+      ctx.fillRect(0, 0, 128, 256);
+      for (let y = 12; y < 244; y += 14) {
+        for (let x = 10; x < 118; x += 14) {
+          if (((x * 13 + y * 29) % 9) < 5) {
+            ctx.fillStyle = ((x + y) % 5 === 0) ? '#6bf4ff' : '#ffd884';
+            ctx.fillRect(x, y, 7, 9);
+          }
+        }
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    // --- Three.js Panoramic Harbor Scene + UnrealBloomPass HDR Glow ---
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#030718');
+    scene.fog = new THREE.FogExp2('#04091d', 0.016);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(0, 1.85, 16.5);
+    camera.lookAt(0, 5.6, 0);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.88, 0.48, 0.66);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+    let useBloom = true;
+
+    scene.add(new THREE.AmbientLight('#4d6db8', 0.65));
+    const moonLight = new THREE.DirectionalLight('#9ec5ff', 1.1);
+    moonLight.position.set(-10, 18, 10);
+    scene.add(moonLight);
+
+    const harborBurstLight = new THREE.PointLight('#ffd875', 0, 52, 1.4);
+    harborBurstLight.position.set(0, 8, 2);
+    scene.add(harborBurstLight);
+
+    // 1. Rippling Specular Harbor Bay Water
+    const waterTex = makeWaterRippleTexture();
+    const waterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(90, 65),
+      new THREE.MeshStandardMaterial({ map: waterTex, color: '#10244d', roughness: 0.13, metalness: 0.8 })
+    );
+    waterMesh.rotation.x = -Math.PI * 0.5;
+    waterMesh.position.set(0, -1.2, -8);
+    scene.add(waterMesh);
+
+    // 2. Grand Catenary TubeGeometry Suspension Bridge + Twin Sweeping Sky Searchlights!
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(0, -1.2, -9.5);
+    scene.add(bridgeGroup);
+
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#273659', metalness: 0.72, roughness: 0.32 });
+    const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(28, 0.36, 1.3), steelMat);
+    bridgeDeck.position.y = 1.85;
+    bridgeGroup.add(bridgeDeck);
+
+    const searchlights = [];
+    for (const tx of [-6.8, 6.8]) {
+      const tower = new THREE.Group();
+      tower.position.set(tx, 0, 0);
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 6.2, 0.45), steelMat);
+      legL.position.set(0, 3.1, -0.45);
+      const legR = legL.clone();
+      legR.position.z = 0.45;
+      const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 1.2), steelMat);
+      cross1.position.y = 3.8;
+      const cross2 = cross1.clone();
+      cross2.position.y = 5.6;
+      tower.add(legL, legR, cross1, cross2);
+      bridgeGroup.add(tower);
+
+      // Sweeping Volumetric Harbor Searchlight Beam!
+      const beamPivot = new THREE.Group();
+      beamPivot.position.set(tx, 6.2, 0);
+      const cone = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 0.08, 12.5, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#6bf4ff', transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      cone.position.y = 6.2;
+      beamPivot.add(cone);
+      bridgeGroup.add(beamPivot);
+      searchlights.push({ pivot: beamPivot, cone, phase: tx < 0 ? 0 : 1.8 });
+    }
+
+    const bridgeLamps = [];
+    for (const cz of [-0.45, 0.45]) {
+      const cablePts = [];
+      for (let i = 0; i <= 28; i++) {
+        const x = -13.2 + (i / 28) * 26.4;
+        let y;
+        if (Math.abs(x) <= 6.8) {
+          const u = x / 6.8;
+          y = 2.25 + u * u * 3.75;
+        } else {
+          const u = (Math.abs(x) - 6.8) / 6.4;
+          y = 6.0 - u * 3.85;
+        }
+        cablePts.push(new THREE.Vector3(x, y, cz));
+      }
+      bridgeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 40, 0.065, 8, false), steelMat));
+    }
+
+    for (let i = 0; i < 28; i++) {
+      const x = -12.6 + (i / 27) * 25.2;
+      let y;
+      if (Math.abs(x) <= 6.8) {
+        const u = x / 6.8;
+        y = 2.25 + u * u * 3.75;
+      } else {
+        const u = (Math.abs(x) - 6.8) / 6.4;
+        y = 6.0 - u * 3.85;
+      }
+      const lampMat = new THREE.MeshStandardMaterial({
+        color: '#2d3a5c', emissive: '#16223d', emissiveIntensity: 0.25, roughness: 0.2
+      });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), lampMat);
+      bulb.position.set(x, y, 0.48);
+      bridgeGroup.add(bulb);
+      bridgeLamps.push({ mesh: bulb, mat: lampMat, lit: false });
+    }
+
+    // 3. Distant Illuminated City Skyline
+    const winTex = makeBuildingWindowTexture();
+    const bldMat = new THREE.MeshStandardMaterial({
+      map: winTex, emissiveMap: winTex, emissive: '#ffffff', emissiveIntensity: 0.65, roughness: 0.5
+    });
+    [
+      [-15, 6.5, -18, 2.6], [-11.2, 8.2, -17, 2.4], [-8.0, 5.8, -16, 2.2],
+      [-3.5, 9.8, -18, 2.8], [0.2, 11.4, -19, 3.0], [4.0, 8.6, -17, 2.6],
+      [8.2, 6.8, -16, 2.3], [11.8, 9.0, -18, 2.5], [15.4, 6.2, -17, 2.5]
+    ].forEach(([bx, bh, bz, bw]) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), bldMat);
+      m.position.set(bx, -1.2 + bh * 0.5, bz);
+      scene.add(m);
+    });
+
+    // 4. Sculpted Illuminated 2027 Cruise Ships Gliding Across the Bay + 3 Launch Barges!
+    const cruiseShips = [];
+    for (let i = 0; i < 2; i++) {
+      const ship = new THREE.Group();
+      const hull = new THREE.Mesh(
+        new RoundedBoxGeometry(2.6, 0.42, 0.72, 3, 0.08),
+        new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.3 })
+      );
+      const deck1 = new THREE.Mesh(
+        new RoundedBoxGeometry(1.9, 0.32, 0.56, 2, 0.05),
+        new THREE.MeshStandardMaterial({ color: '#ffd875', emissive: '#ff9e1b', emissiveIntensity: 1.2 })
+      );
+      deck1.position.y = 0.34;
+      const funnel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.16, 0.42, 10),
+        new THREE.MeshStandardMaterial({ color: '#ff5d8f', emissive: '#ff2a6d', emissiveIntensity: 0.8 })
+      );
+      funnel.position.set(-0.2, 0.65, 0);
+      ship.add(hull, deck1, funnel);
+      ship.position.set(i === 0 ? -8 : 8, -1.0, -4.5 - i * 2.2);
+      scene.add(ship);
+      cruiseShips.push({ group: ship, dir: i === 0 ? 1 : -1, spd: 0.65 + i * 0.2 });
+    }
+
+    const bargePositions = [-3.1, 0, 3.1];
+    bargePositions.forEach((bx) => {
+      const bg = new THREE.Group();
+      bg.position.set(bx, -1.08, 1.5);
+      const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.26, 0.85),
+        new THREE.MeshStandardMaterial({ color: '#1e2b48', metalness: 0.6, roughness: 0.35 })
+      );
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.07, 0.9),
+        new THREE.MeshStandardMaterial({ color: '#ffd978', emissive: '#f5a623', emissiveIntensity: 1.4 })
+      );
+      trim.position.y = 0.14;
+      bg.add(hull, trim);
+      scene.add(bg);
+    });
+
+    // --- Sky Targets: Celestial Note Rings, 2026 Frost Clouds, 2X Golden Comets & Greedy-Risk 2026 Static Storms! ---
+    const flareTex = makeStarFlareTexture();
+    const skyTargets = [];
+    const lockedTargets = [];
+
+    function sfxShipHorn() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      [130.81, 196.00].forEach((f) => {
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.085, t + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.68);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.7);
+      });
+    }
+
+    function sfxStaticZap() {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(420, t);
+      osc.frequency.exponentialRampToValueAtTime(75, t + 0.22);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.25);
+    }
+
+    function spawnSkyTarget(forceKind = null) {
+      const r = Math.random();
+      const activeStorms = skyTargets.filter(s => s.isStorm).length;
+      let kind = forceKind;
+      if (!kind) {
+        if (movementAct >= 2 && activeStorms < 2 && r < 0.18) kind = 'storm';
+        else if (movementAct >= 2 && r < 0.34) kind = 'comet';
+        else if (movementAct < 3 && r < 0.54) kind = 'frost';
+        else kind = 'ring';
+      }
+      const g = new THREE.Group();
+      const tx = (Math.random() - 0.5) * 10.6;
+      const ty = 4.2 + Math.random() * 6.8;
+      const tz = -1.5 + (Math.random() - 0.5) * 2.0;
+      g.position.set(tx, ty, tz);
+
+      let ringMat;
+      if (kind === 'storm') {
+        // Greedy-Risk 2026 Static Storm Mine! (Curve around during chords, or solo-tap to defuse!)
+        ringMat = new THREE.MeshStandardMaterial({
+          color: '#ff2e63', emissive: '#d90429', emissiveIntensity: 1.7, roughness: 0.25
+        });
+        const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52, 0), ringMat);
+        const hazardRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.78, 0.065, 8, 18),
+          new THREE.MeshStandardMaterial({ color: '#ff9ebb', emissive: '#ff0054', emissiveIntensity: 1.9 })
+        );
+        g.add(core, hazardRing);
+      } else if (kind === 'frost') {
+        ringMat = new THREE.MeshStandardMaterial({
+          color: '#7edcff', emissive: '#226999', emissiveIntensity: 0.8, roughness: 0.3
+        });
+        const core = new THREE.Mesh(new THREE.DodecahedronGeometry(0.58, 0), ringMat);
+        const aura = new THREE.Mesh(
+          new THREE.TorusGeometry(0.82, 0.06, 10, 24),
+          new THREE.MeshStandardMaterial({ color: '#aef2ff', emissive: '#3cd0ff', emissiveIntensity: 1.25 })
+        );
+        g.add(core, aura);
+      } else if (kind === 'comet') {
+        // High-Value 2X Fever Shooting Star Comet!
+        ringMat = new THREE.MeshStandardMaterial({
+          color: '#ffffff', emissive: '#ffd500', emissiveIntensity: 2.2, roughness: 0.1
+        });
+        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), ringMat);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.08, 10, 24), ringMat);
+        g.add(star, halo);
+      } else {
+        const palette = ['#ffd86b', '#5ef2ff', '#ff6ca3'];
+        const col = palette[Math.floor(Math.random() * palette.length)];
+        ringMat = new THREE.MeshStandardMaterial({
+          color: '#ffffff', emissive: col, emissiveIntensity: 1.5, roughness: 0.15
+        });
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.075, 12, 28), ringMat);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), ringMat);
+        g.add(torus, gem);
+      }
+
+      scene.add(g);
+      skyTargets.push({
+        group: g, ringMat, kind,
+        baseEmissive: ringMat.emissive.getHex(),
+        isStorm: kind === 'storm',
+        isFrost: kind === 'frost',
+        isComet: kind === 'comet',
+        locked: false,
+        vx: (Math.random() - 0.5) * (kind === 'comet' ? 2.8 : (kind === 'storm' ? 1.7 : 1.25)),
+        vy: (Math.random() - 0.5) * 0.45,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // 3D World-Space Chord Popups
+    const chordPops = [];
+    function spawnChordPopup(x, y, z, txt, col = '#ffd86b') {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 72;
+      const cx = cv.getContext('2d');
+      cx.font = '900 34px Georgia, serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.lineWidth = 6; cx.strokeStyle = '#04081a'; cx.strokeText(txt, 128, 36);
+      cx.fillStyle = col; cx.fillText(txt, 128, 36);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sp.position.set(x, y, z); sp.scale.set(2.8, 0.78, 1);
+      scene.add(sp);
+      chordPops.push({ sp, tex, life: 0.85 });
+    }
+
+    // --- Ascending Rockets & Authentic Multi-Shell Additive Glow Fireworks ---
+    const rockets = [];
+    const shellSparks = [];
+
+    const SHELL_PALETTES = [
+      { name: 'GOLDEN WILLOW', cols: ['#fff5c2', '#f7be45', '#e6841c'], willow: true },
+      { name: 'CRIMSON PEONY', cols: ['#ffd4e5', '#ff4f8b', '#ffb84d'], willow: false },
+      { name: 'STARLIGHT RING', cols: ['#d4fcff', '#45ebff', '#ffe285'], ring: true },
+      { name: '2027 ROYAL CROWN', cols: ['#fff7d6', '#ffd052', '#64f4ff', '#ff649b'], willow: true }
+    ];
+
+    function launchRocketTo(destVec, shellIdx, delaySec = 0, customStart = null) {
+      const sx = customStart ? customStart.x : bargePositions[shellIdx % bargePositions.length];
+      const sy = customStart ? customStart.y : -0.8;
+      const sz = customStart ? customStart.z : 1.5;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: flareTex, color: '#ffe89e', blending: THREE.AdditiveBlending, transparent: true, opacity: 1
+      }));
+      sp.scale.set(0.75, 0.75, 1);
+      sp.position.set(sx, sy, sz);
+      sp.visible = delaySec <= 0;
+      scene.add(sp);
+
+      rockets.push({
+        sp, sx, sy, sz,
+        tx: destVec.x, ty: destVec.y, tz: destVec.z,
+        delay: delaySec, t: 0, dur: 0.35, shellIdx
+      });
+    }
+
+    function detonateFireworkShell(x, y, z, shellIdx, scaleBoost = 1) {
+      const style = SHELL_PALETTES[shellIdx % SHELL_PALETTES.length];
+      sfxFireworkBurst(shellIdx);
+
+      harborBurstLight.position.set(x, Math.max(3, y * 0.7), z + 2);
+      harborBurstLight.color.set(style.cols[1]);
+      harborBurstLight.intensity = 44 * scaleBoost;
+      if (scaleBoost >= 1.15) camShake = Math.max(camShake, 0.16);
+
+      const count = style.willow ? 54 : 46;
+      for (let i = 0; i < count; i++) {
+        let vx, vy, vz;
+        if (style.ring && i < 28) {
+          const a = (i / 28) * Math.PI * 2;
+          const spd = 6.2 * scaleBoost;
+          vx = Math.cos(a) * spd; vy = Math.sin(a) * spd; vz = (Math.random() - 0.5) * 1.2;
+        } else {
+          const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+          const rHoriz = Math.sqrt(1 - u * u);
+          const spd = (3.4 + Math.random() * 4.6) * scaleBoost;
+          vx = rHoriz * Math.cos(th) * spd;
+          vy = u * spd + (style.willow ? 1.8 : 0.6);
+          vz = rHoriz * Math.sin(th) * spd;
+        }
+
+        const col = style.cols[i % style.cols.length];
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: flareTex, color: col, blending: THREE.AdditiveBlending,
+          transparent: true, opacity: 1, depthWrite: false
+        }));
+        const baseSize = (style.willow ? 0.62 : 0.52) * scaleBoost;
+        sp.scale.set(baseSize, baseSize, 1);
+        sp.position.set(x, y, z);
+        scene.add(sp);
+
+        shellSparks.push({
+          sp, vx, vy, vz,
+          drag: style.willow ? 0.92 : 0.95,
+          gravity: style.willow ? -4.8 : -3.2,
+          life: 0,
+          maxLife: style.willow ? (1.25 + Math.random() * 0.45) : (0.9 + Math.random() * 0.35)
+        });
+      }
+    }
+
+    function launch2027SkyConstellation() {
+      const digitOffsets = [
+        [-4.5, 9.8], [-3.7, 9.8], [-3.7, 9.0], [-4.5, 8.2], [-3.7, 7.4],
+        [-1.9, 9.8], [-1.1, 9.8], [-1.9, 8.6], [-1.1, 8.6], [-1.5, 7.4],
+        [0.9, 9.8], [1.7, 9.8], [1.7, 9.0], [0.9, 8.2], [1.7, 7.4],
+        [3.5, 9.8], [4.4, 9.8], [4.1, 8.8], [3.8, 7.6]
+      ];
+      digitOffsets.forEach(([dx, dy], idx) => {
+        setTimeout(() => {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: flareTex, color: idx >= 15 ? '#6bf4ff' : '#ffe484',
+            blending: THREE.AdditiveBlending, transparent: true, opacity: 1, depthWrite: false
+          }));
+          sp.scale.set(1.28, 1.28, 1);
+          sp.position.set(dx, dy, -2.0);
+          scene.add(sp);
+          shellSparks.push({ sp, vx: 0, vy: -0.14, vz: 0, drag: 0.99, gravity: -0.1, life: 0, maxLife: 2.8 });
+        }, idx * 38);
+      });
+      detonateFireworkShell(-3.6, 8.8, -2.2, 3, 1.38);
+      setTimeout(() => detonateFireworkShell(0, 9.6, -2.2, 0, 1.48), 180);
+      setTimeout(() => detonateFireworkShell(3.6, 8.8, -2.2, 2, 1.38), 360);
+    }
+
+    // --- Full 3-Movement Harbor Symphony Progression (56 Illumination Milestones!) ---
+    const TOTAL_MILESTONES = 56;
+    let score = 0;
+    let shellsFired = 0;
+    let harborProgress = 0;
+    let movementAct = 1;
+    let harmonyMult = 1;
+    let finaleTriggered = false;
+    let interacted = false;
+    let crescendoTimer = 0;
+    let hitStop = 0, camShake = 0, nocturneAcc = 0, nocturneIdx = 0;
+
+    function showCrescendo(msg) {
+      crescendoEl.textContent = msg;
+      crescendoEl.classList.add('show');
+      crescendoTimer = 1.45;
+    }
+
+    function advanceHarborIllumination(extra) {
+      harborProgress = Math.min(TOTAL_MILESTONES, harborProgress + extra);
+      const targetLamps = Math.floor((harborProgress / TOTAL_MILESTONES) * 28);
+      for (let i = 0; i < 28; i++) {
+        if (i < targetLamps && !bridgeLamps[i].lit) {
+          bridgeLamps[i].lit = true;
+          bridgeLamps[i].mat.color.set('#fff3bd');
+          bridgeLamps[i].mat.emissive.set('#ffb838');
+          bridgeLamps[i].mat.emissiveIntensity = 2.2;
+        }
+      }
+
+      if (harborProgress >= 18 && movementAct === 1) {
+        movementAct = 2;
+        showCrescendo('ACT II • COMETS & RED STORM MINES!');
+        footerEl.textContent = 'CURVE AROUND RED 2026 STORMS • TAP SOLO TO DEFUSE!';
+        spawnSkyTarget('storm');
+      }
+      if (harborProgress >= 38 && movementAct === 2) {
+        movementAct = 3;
+        showCrescendo('ACT III • MIDNIGHT 2027 FINALE!');
+        footerEl.textContent = 'CHAIN 5+ RINGS FOR CRUISE SHIP SALUTE & 2027 FINALE!';
+      }
+      if (harborProgress >= TOTAL_MILESTONES && !finaleTriggered) {
+        finaleTriggered = true;
+        hitStop = 0.05; camShake = 0.35;
+        safeVibrate([20, 35, 25]);
+        sfxShipHorn();
+        showCrescendo('HAPPY NEW YEAR 2027!');
+        launch2027SkyConstellation();
+        setTimeout(openMaestroProgram, 1750);
+      }
+      syncHUD();
+    }
+
+    function syncHUD() {
+      scoreEl.textContent = Math.floor(score).toLocaleString('en-US');
+      lockBadgeEl.textContent = lockedTargets.length > 0
+        ? `BATON LOCK ${lockedTargets.length} / 8`
+        : `HARBOR ${harborProgress} / ${TOTAL_MILESTONES}`;
+      multEl.textContent = `x${harmonyMult}`;
+      bridgeFillEl.style.width = `${Math.min(100, (harborProgress / TOTAL_MILESTONES) * 100)}%`;
+
+      const actTitles = [
+        'ACT I • FAREWELL 2026',
+        'ACT II • GOLDEN BRIDGE',
+        'ACT III • 2027 FINALE'
+      ];
+      actLabelEl.textContent = actTitles[Math.min(2, movementAct - 1)];
+    }
+
+    function releaseBatonSalvo() {
+      if (lockedTargets.length === 0) return;
+      const count = lockedTargets.length;
+      const hasComet = lockedTargets.some(t => t.isComet);
+      const cometMult = hasComet ? 2 : 1;
+      harmonyMult = Math.min(8, Math.max(harmonyMult, count));
+      sfxRocketWhistle();
+      safeVibrate(12);
+
+      let sumX = 0, sumY = 0;
+      lockedTargets.forEach((tgt, i) => {
+        const dest = tgt.group.position.clone();
+        sumX += dest.x; sumY += dest.y;
+        const idxInSky = skyTargets.indexOf(tgt);
+        if (idxInSky >= 0) skyTargets.splice(idxInSky, 1);
+        scene.remove(tgt.group);
+
+        const shellKind = count >= 5 ? 0 : (tgt.isComet ? 3 : (tgt.isFrost ? 2 : (i + movementAct) % 4));
+        launchRocketTo(dest, shellKind, i * 0.08);
+        shellsFired++;
+        score += (tgt.isComet ? 480 : (tgt.isFrost ? 320 : 220)) * count * cometMult;
+      });
+
+      const avgX = sumX / count, avgY = sumY / count;
+      if (count >= 5 || hasComet) {
+        hitStop = 0.038;
+        // 2027 Cruise Ship Horn Salute + Synchronized Deck Fan-Fireworks!
+        sfxShipHorn();
+        cruiseShips.forEach((cs, sIdx) => {
+          const deckPos = cs.group.position.clone();
+          deckPos.y += 0.65;
+          launchRocketTo(new THREE.Vector3(deckPos.x + (sIdx === 0 ? 1.5 : -1.5), 7.8, -2.5), 3, 0.12, deckPos);
+          shellsFired++;
+        });
+        showCrescendo(hasComet ? `☄️ 2X COMET + LINER SALUTE (${count}x)!` : `🚢 ${count}x CRUISE SALUTE SALVO!`);
+        spawnChordPopup(avgX, avgY + 0.8, -1.2, `${count}x GRAND CHORD!`, '#ffe484');
+      } else if (count >= 3) {
+        spawnChordPopup(avgX, avgY + 0.7, -1.2, `${count}x HARMONY!`, '#6bf4ff');
+      }
+
+      advanceHarborIllumination(count + (hasComet ? 2 : 0));
+
+      lockedTargets.length = 0;
+      while (skyTargets.length < 10 && !finaleTriggered) {
+        spawnSkyTarget();
+      }
+      syncHUD();
+    }
+
+    function openMaestroProgram() {
+      const finalPts = Math.floor(score);
+      if (finalPts > bestScore) {
+        bestScore = finalPts;
+        safeLSSet('m2027_best', String(bestScore));
+      }
+      const ranks = [
+        ['2027 VIRTUOSO MAESTRO', 'Standing ovation! You curved around 2026 storms and crowned the harbor fleet in 8-chord golden 2027 willow shells!'],
+        ['2027 STARLIGHT CONDUCTOR', 'Every bridge lamp and harbor liner shines across the midnight bay! Step into 2027 with bold rhythm and bright horizons.']
+      ];
+      const pick = finalPts >= 22000 ? ranks[0] : ranks[1];
+      document.getElementById('pcKicker').textContent = `ROYAL HARBOR • ${shellsFired} SHELLS FIRED`;
+      document.getElementById('pcTitle').textContent = pick[0];
+      document.getElementById('pcNote').textContent = pick[1];
+      document.getElementById('stScore').textContent = finalPts.toLocaleString('en-US');
+      document.getElementById('stShells').textContent = String(shellsFired);
+      document.getElementById('stBest').textContent = bestScore.toLocaleString('en-US');
+      modalEl.classList.add('open');
+    }
+
+    shareBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      const txt = `🎆 MAESTRO 2027: Conducted ${shellsFired} Firework Shells & scored ${Math.floor(score).toLocaleString('en-US')} PTS over the 2027 Harbor!`;
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+      shareBtn.textContent = 'COPIED!';
+      sfxLockNote(7);
+      setTimeout(() => { shareBtn.textContent = 'SHARE'; }, 1600);
+    });
+
+    function resetSymphony() {
+      while (skyTargets.length) scene.remove(skyTargets.pop().group);
+      lockedTargets.length = 0;
+      score = 0;
+      shellsFired = 0;
+      harborProgress = 0;
+      movementAct = 1;
+      harmonyMult = 1;
+      finaleTriggered = false;
+      modalEl.classList.remove('open');
+      footerEl.textContent = 'SWIPE SKY RINGS FOR SALVOS • CURVE AROUND RED 2026 STORMS!';
+
+      for (const bl of bridgeLamps) {
+        bl.lit = false;
+        bl.mat.color.set('#2d3a5c');
+        bl.mat.emissive.set('#16223d');
+        bl.mat.emissiveIntensity = 0.25;
+      }
+
+      for (let i = 0; i < 10; i++) spawnSkyTarget(i < 3 ? 'frost' : null);
+      detonateFireworkShell(0, 8.2, -2.0, 0, 1.0);
+      syncHUD();
+    }
+
+    againBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ensureAudio();
+      resetSymphony();
+    });
+
+    // --- Conductor Baton 2D Golden Ribbon + Screen-Space Lock-On + Greedy Storm Risk ---
+    const ribbonPoints = [];
+    let conducting = false;
+    const projVec = new THREE.Vector3();
+
+    function checkTargetLocksNear(clientX, clientY) {
+      if (lockedTargets.length >= 8) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = skyTargets.length - 1; i >= 0; i--) {
+        const tgt = skyTargets[i];
+        if (tgt.locked) continue;
+        projVec.copy(tgt.group.position).project(camera);
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        if (Math.hypot(clientX - sx, clientY - sy) < 54) {
+          if (tgt.isStorm) {
+            const p = tgt.group.position.clone();
+            skyTargets.splice(i, 1);
+            scene.remove(tgt.group);
+            spawnSkyTarget();
+            if (lockedTargets.length === 0) {
+              // Smart Solo Tap Defuses the 2026 Static Storm Safely!
+              score += 200;
+              sfxLockNote(6);
+              detonateFireworkShell(p.x, p.y, p.z, 2, 0.85);
+              spawnChordPopup(p.x, p.y + 0.6, p.z, 'STORM DEFUSED +200!', '#6bf4ff');
+              advanceHarborIllumination(1);
+              conducting = false;
+            } else {
+              // Greedy Swipe Hit a 2026 Storm: Zaps & Halves Locked Baton Chord!
+              sfxStaticZap();
+              camShake = 0.28;
+              safeVibrate([15, 25]);
+              harmonyMult = 1;
+              while (lockedTargets.length > Math.floor(lockedTargets.length / 2)) {
+                const dropped = lockedTargets.pop();
+                dropped.locked = false;
+                dropped.ringMat.emissive.setHex(dropped.baseEmissive);
+                dropped.ringMat.emissiveIntensity = 1.4;
+                dropped.group.scale.setScalar(1.0);
+              }
+              spawnChordPopup(p.x, p.y + 0.6, p.z, '⚡ STATIC ZAP!', '#ff699e');
+              showCrescendo('⚡ 2026 STORM ZAPPED YOUR CHORD!');
+              syncHUD();
+            }
+            return;
+          }
+
+          tgt.locked = true;
+          tgt.ringMat.emissive.set('#ffffff');
+          tgt.ringMat.emissiveIntensity = 2.6;
+          tgt.group.scale.setScalar(1.3);
+          lockedTargets.push(tgt);
+          sfxLockNote(lockedTargets.length - 1);
+          safeVibrate(8);
+          syncHUD();
+          if (lockedTargets.length >= 8) {
+            releaseBatonSalvo();
+            break;
+          }
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (finaleTriggered) return;
+      if (!interacted) {
+        interacted = true;
+        coachEl.classList.add('hide');
+        footerEl.classList.add('show');
+      }
+      ensureAudio();
+      conducting = true;
+      ribbonPoints.push({ x: e.clientX, y: e.clientY, life: 1.0 });
+      checkTargetLocksNear(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!conducting || finaleTriggered) return;
+      ribbonPoints.push({ x: e.clientX, y: e.clientY, life: 1.0 });
+      if (ribbonPoints.length > 38) ribbonPoints.shift();
+      checkTargetLocksNear(e.clientX, e.clientY);
+    });
+
+    function finishBatonStroke(e) {
+      if (!conducting) return;
+      conducting = false;
+      if (lockedTargets.length > 0) {
+        releaseBatonSalvo();
+      } else if (e && !finaleTriggered) {
+        // Decorative sparkler on empty sky tap (0 milestone progress — prevents blind spam-tap clear!)
+        const ndcX = (e.clientX / window.innerWidth) * 2 - 1;
+        const ndcY = -(e.clientY / window.innerHeight) * 2 + 1;
+        const wx = ndcX * 6.8;
+        const wy = THREE.MathUtils.clamp(5.5 + ndcY * 5.2, 3.8, 11.2);
+        sfxRocketWhistle();
+        launchRocketTo(new THREE.Vector3(wx, wy, -1.5), shellsFired % 4, 0);
+        score += 15;
+        syncHUD();
+      }
+    }
+    window.addEventListener('pointerup', finishBatonStroke);
+    window.addEventListener('pointercancel', finishBatonStroke);
+
+    let baseCamY = 1.85, baseCamZ = 16.2;
+    function onResize() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      const zoomBack = Math.max(0, (0.58 - camera.aspect) * 14.0);
+      baseCamY = 1.85;
+      baseCamZ = 16.2 + zoomBack;
+      camera.position.set(0, baseCamY, baseCamZ);
+      camera.lookAt(0, 5.4, 0);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      ribbonCanvas.width = w;
+      ribbonCanvas.height = h;
+    }
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    let paused = false;
+    document.addEventListener('visibilitychange', () => {
+      paused = document.hidden;
+      if (audioCtx) {
+        if (paused && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
+        else if (!paused && !muted && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      }
+    });
+
+    resetSymphony();
+
+    let lastTime = performance.now();
+    let avgDt = 0.016;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = (now - lastTime) / 1000;
+      lastTime = now;
+      if (paused) return;
+      const dt = Math.min(rawDt, 0.05);
+
+      avgDt = avgDt * 0.92 + Math.min(rawDt, 0.1) * 0.08;
+      if (avgDt > 0.028 && useBloom) useBloom = false;
+
+      if (hitStop > 0) {
+        hitStop -= dt;
+        if (useBloom) composer.render(); else renderer.render(scene, camera);
+        return;
+      }
+
+      if (interacted && !finaleTriggered) {
+        nocturneAcc += dt;
+        if (nocturneAcc >= (movementAct === 3 ? 0.42 : 0.58)) {
+          nocturneAcc = 0;
+          const ctx = ensureAudio();
+          if (ctx) {
+            const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(HARP_NOTES[nocturneIdx % 6] * 0.5, t);
+            g.gain.setValueAtTime(0.045, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+            o.connect(g); g.connect(ctx.destination);
+            o.start(t); o.stop(t + 0.36);
+            nocturneIdx++;
+          }
+        }
+      }
+
+      waterTex.offset.x += dt * 0.035;
+      waterTex.offset.y += dt * 0.02;
+      if (harborBurstLight.intensity > 0) {
+        harborBurstLight.intensity = Math.max(0, harborBurstLight.intensity - dt * 65);
+      }
+
+      // Glide illuminated 2027 Cruise Ships & Sweep Sky Searchlights!
+      for (const cs of cruiseShips) {
+        cs.group.position.x += cs.dir * cs.spd * dt;
+        if (cs.group.position.x > 13) cs.dir = -1;
+        if (cs.group.position.x < -13) cs.dir = 1;
+        cs.group.rotation.y = cs.dir > 0 ? 0 : Math.PI;
+      }
+      for (const sl of searchlights) {
+        sl.pivot.rotation.z = Math.sin(now * 0.0011 + sl.phase) * 0.42;
+        sl.cone.material.opacity = movementAct >= 2 ? 0.11 : 0.05;
+      }
+
+      for (const tgt of skyTargets) {
+        tgt.group.position.x += tgt.vx * dt;
+        tgt.group.position.y += Math.sin(now * 0.002 + tgt.phase) * 0.35 * dt;
+        if (tgt.group.position.x < -5.6 || tgt.group.position.x > 5.6) tgt.vx *= -1;
+        tgt.group.rotation.y += dt * (tgt.locked ? 4.8 : (tgt.isComet ? 3.2 : (tgt.isStorm ? -2.8 : 1.3)));
+        tgt.group.rotation.z += dt * 0.6;
+      }
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const rk = rockets[i];
+        if (rk.delay > 0) {
+          rk.delay -= dt;
+          if (rk.delay <= 0) rk.sp.visible = true;
+          continue;
+        }
+        rk.t += dt / rk.dur;
+        const u = Math.min(1, rk.t);
+        const ease = 1 - (1 - u) * (1 - u);
+        rk.sp.position.set(
+          THREE.MathUtils.lerp(rk.sx, rk.tx, ease),
+          THREE.MathUtils.lerp(rk.sy, rk.ty, ease),
+          THREE.MathUtils.lerp(rk.sz, rk.tz, ease)
+        );
+        if (u >= 1) {
+          scene.remove(rk.sp);
+          rk.sp.material.dispose();
+          detonateFireworkShell(rk.tx, rk.ty, rk.tz, rk.shellIdx, 1.1);
+          rockets.splice(i, 1);
+        }
+      }
+
+      for (let i = shellSparks.length - 1; i >= 0; i--) {
+        const p = shellSparks[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          scene.remove(p.sp);
+          p.sp.material.dispose();
+          shellSparks.splice(i, 1);
+          continue;
+        }
+        const damp = Math.pow(p.drag, dt * 60 * 0.12);
+        p.vx *= damp; p.vz *= damp;
+        p.vy = p.vy * damp + p.gravity * dt;
+        p.sp.position.x += p.vx * dt;
+        p.sp.position.y += p.vy * dt;
+        p.sp.position.z += p.vz * dt;
+        const fade = 1 - p.life / p.maxLife;
+        p.sp.material.opacity = fade * fade;
+      }
+
+      for (let i = chordPops.length - 1; i >= 0; i--) {
+        const cp = chordPops[i];
+        cp.life -= dt;
+        cp.sp.position.y += dt * 1.8;
+        cp.sp.material.opacity = Math.max(0, cp.life / 0.85);
+        if (cp.life <= 0) { scene.remove(cp.sp); cp.tex.dispose(); chordPops.splice(i, 1); }
+      }
+
+      // Render glowing 2D Conductor Baton Ribbon + Star Sparkles
+      rCtx.clearRect(0, 0, ribbonCanvas.width, ribbonCanvas.height);
+      for (let i = ribbonPoints.length - 1; i >= 0; i--) {
+        ribbonPoints[i].life -= dt * 3.2;
+        if (ribbonPoints[i].life <= 0) ribbonPoints.splice(i, 1);
+      }
+      if (ribbonPoints.length >= 2) {
+        rCtx.lineCap = 'round';
+        rCtx.lineJoin = 'round';
+        for (let i = 1; i < ribbonPoints.length; i++) {
+          const p0 = ribbonPoints[i - 1], p1 = ribbonPoints[i];
+          rCtx.strokeStyle = `rgba(255, 224, 130, ${Math.max(0, p1.life * 0.9)})`;
+          rCtx.lineWidth = 6.5 * p1.life;
+          rCtx.beginPath();
+          rCtx.moveTo(p0.x, p0.y);
+          rCtx.lineTo(p1.x, p1.y);
+          rCtx.stroke();
+        }
+      }
+
+      if (camShake > 0.01) {
+        camera.position.set((Math.random() - 0.5) * camShake, baseCamY + (Math.random() - 0.5) * camShake * 0.5, baseCamZ);
+        camera.lookAt(0, 5.4, 0);
+        camShake *= Math.pow(0.015, dt);
+      }
+
+      if (crescendoTimer > 0) {
+        crescendoTimer -= dt;
+        if (crescendoTimer <= 0) crescendoEl.classList.remove('show');
+      }
+
+      if (useBloom) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
